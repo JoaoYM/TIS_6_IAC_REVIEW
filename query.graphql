@@ -10,6 +10,13 @@ query($searchQuery: String!, $first: Int!, $after: String) {
         description
         url
         stargazerCount
+        forkCount
+        createdAt
+        updatedAt
+        pushedAt
+        collaborators(affiliation: ALL) {
+          totalCount
+        }
         defaultBranchRef {
           target {
             ... on Commit {

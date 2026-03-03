@@ -36,16 +36,21 @@ def baixar_readme(repositorio: str) -> str:
 def ia_juiza_classificar_repo(repositorio: str, descricao: str, readme_texto: str) -> str:
     """Usa o LLM para decidir se o repositório é uma Aplicação Final ou uma Ferramenta/Módulo."""
     # Se o README for gigante, pegamos apenas os primeiros 3000 caracteres (suficiente para entender o repo)
-    texto_contexto = readme_texto[:20000] if readme_texto else descricao
+    texto_contexto = readme_texto[:20000] if readme_texto else ""
 
-    print(f"    [IA] Classificando o repositório '{repositorio}' com base no README/descrição...")
-    print(f"    [IA] Contexto para a IA (primeiros 20000 chars do README ou descrição):\n    ---\n    {texto_contexto}...\n    ---") # print dos primeiros 500 chars para debug
+    # print(f"    [IA] Classificando o repositório '{repositorio}' com base no README/descrição...")
+    # print(f"    [IA] Contexto para a IA (primeiros 20000 chars do README ou descrição):\n    ---\n    {texto_contexto}...\n    ---") # print dos primeiros 500 chars para debug
     
     prompt = f"""
     Você é um pesquisador acadêmico rigoroso avaliando repositórios do GitHub.
     Sua missão é classificar o repositório '{repositorio}'.
     
-    Abaixo está a introdução do README (ou descrição) deste repositório:
+    Abaixo está a descrição deste repositório
+    ---
+    {descricao}
+    ---
+
+    E abaixo está o conteúdo do README (ou parte dele, se for muito longo):
     ---
     {texto_contexto}
     ---
@@ -60,7 +65,6 @@ def ia_juiza_classificar_repo(repositorio: str, descricao: str, readme_texto: st
 
     try:
         resposta_texto = generate(prompt)
-        print(f"    [IA] Resposta bruta da IA: {resposta_texto}")
         veredito = resposta_texto.strip().upper()
         return "APP" if "APP" in veredito else "FERRAMENTA"
     except Exception as e:
@@ -82,11 +86,19 @@ def achatar_recursos(recursos_dict: dict) -> dict:
 def main():
     print("Iniciando a Pipeline Green Cloud Miner com IA Juíza (LLM-as-a-Judge)...\n")
     
-    queries_por_framework = {
-        "Terraform": 'topic:aws topic:terraform stars:10..500',
-        "Serverless": 'topic:serverless-framework stars:10..500',
-        "AWS CDK": 'topic:aws-cdk stars:10..500' 
-    }
+    # múltiplas estratégias de busca para cobrir diferentes tipos de IaC
+    # cada entrada é um dicionário com o framework presumido (usado para escolher o parser)
+    # e a query GitHub a ser enviada.
+    search_specs = [
+        {"framework": "Terraform", "query": 'topic:aws topic:terraform stars:10..500'},
+        {"framework": "Terraform", "query": 'filename:*.tf language:Terraform stars:10..500'},
+        {"framework": "Serverless", "query": 'topic:serverless-framework stars:10..500'},
+        {"framework": "Serverless", "query": 'filename:serverless.yml OR filename:serverless.yaml stars:10..500'},
+        {"framework": "AWS CDK", "query": 'topic:aws-cdk stars:10..500'},
+        # queries adicionais para ampliar a cobertura
+        {"framework": "Pulumi", "query": 'topic:pulumi stars:10..500'},
+        {"framework": "CloudFormation", "query": 'filename:*.yml path:cloudformation stars:10..500'},
+    ]
     
     PALAVRAS_PROIBIDAS = [
         # Filtros de Estudo/Teoria (que já tínhamos)
@@ -101,11 +113,14 @@ def main():
     meta_por_framework = 1 # Meta (ajuste para 30 quando for rodar o dataset oficial)
     dataset_final = []
 
-    for framework, query in queries_por_framework.items():
-        print(f"\n{'='*50}\nMinerando e Analisando: {framework}\n{'='*50}")
+    # percorre cada estratégia de busca em vez de um dicionário estático
+    for spec in search_specs:
+        framework = spec["framework"]
+        query = spec["query"]
+
+        print(f"\n{'='*50}\nMinerando e Analisando: {framework} (query='{query}')\n{'='*50}")
         cursor = None
         count_framework = 0
-        
         try:
             while count_framework < meta_por_framework:
                 dados = fetch_repositories(GITHUB_TOKEN, query, limit=10, cursor=cursor)
@@ -148,11 +163,25 @@ def main():
                             
                         print(f"    [V] A IA validou este repositório como APP! Salvando no Dataset.")
                         
+                        # coletar metadados adicionais retornados pela query GraphQL
+                        estrela = repo.get('stargazerCount', 0)
+                        forks = repo.get('forkCount', 0)
+                        criado = repo.get('createdAt')
+                        atualizado = repo.get('updatedAt')
+                        pushAt = repo.get('pushedAt')
+                        cols = repo.get('collaborators', {}).get('totalCount', None)
+
                         # --- 3. Salvando no Dataset ---
                         linha = {
                             "framework": framework,
                             "repositorio": nome,
                             "commits": total_commits,
+                            "stars": estrela,
+                            "forks": forks,
+                            "created_at": criado,
+                            "updated_at": atualizado,
+                            "pushed_at": pushAt,
+                            "collaborators": cols,
                             **recursos_achatados
                         }
                         
@@ -169,6 +198,8 @@ def main():
                     
         except Exception as e:
             print(f"[!] Falha na mineração: {e}")
+
+    
 
     print("\n" + "=" * 50 + "\nGerando Dataset (CSV)...")
     if dataset_final:
