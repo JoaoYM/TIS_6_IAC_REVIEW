@@ -1,49 +1,3 @@
-# import requests
-
-
-# def buscar_arquivos_tf_no_repositorio(token: str, repositorio: str, branch: str) -> list:
-#     """
-#     Busca a árvore de arquivos do repositório e retorna as URLs de download 
-#     de todos os arquivos que terminam com .tf.
-#     """
-#     url_tree = f"https://api.github.com/repos/{repositorio}/git/trees/{branch}?recursive=1"
-#     headers = {
-#         "Authorization": f"Bearer {token}",
-#         "Accept": "application/vnd.github.v3+json"
-#     }
-    
-#     response = requests.get(url_tree, headers=headers)
-    
-#     if response.status_code != 200:
-#         print(f"[!] Erro ao acessar árvore de {repositorio}: Status {response.status_code}")
-#         return []
-
-#     arvore = response.json().get('tree', [])
-    
-#     # Filtra apenas os arquivos .tf e ignora pastas
-#     arquivos_tf = [
-#         item['path'] for item in arvore 
-#         if item['type'] == 'blob' and item['path'].endswith('.tf')
-#     ]
-    
-#     return arquivos_tf
-
-# def baixar_conteudo_arquivo(token: str, repositorio: str, branch: str, caminho_arquivo: str) -> str:
-#     """
-#     Faz o download do texto bruto (raw) de um arquivo específico no GitHub.
-#     """
-#     url_raw = f"https://raw.githubusercontent.com/{repositorio}/{branch}/{caminho_arquivo}"
-#     headers = {
-#         "Authorization": f"Bearer {token}"
-#     }
-    
-#     response = requests.get(url_raw, headers=headers)
-    
-#     if response.status_code == 200:
-#         return response.text
-#     else:
-#         return ""
-
 import requests
 from pathlib import Path
 
@@ -79,35 +33,6 @@ def fetch_repositories(token: str, query_string: str, limit: int = 20, cursor: s
     else:
         raise Exception(f"Erro na API GraphQL (Status {response.status_code}): {response.text}")
 
-
-# --- PARTE 2: DOWNLOAD DE ARQUIVOS (API REST) ---
-
-# def buscar_arquivos_tf_no_repositorio(token: str, repositorio: str, branch: str) -> list:
-#     """
-#     Busca a árvore de arquivos do repositório e retorna as URLs de download 
-#     de todos os arquivos que terminam com .tf.
-#     """
-#     url_tree = f"https://api.github.com/repos/{repositorio}/git/trees/{branch}?recursive=1"
-#     headers = {
-#         "Authorization": f"Bearer {token}",
-#         "Accept": "application/vnd.github.v3+json"
-#     }
-    
-#     response = requests.get(url_tree, headers=headers)
-    
-#     if response.status_code != 200:
-#         print(f"[!] Erro ao acessar árvore de {repositorio}: Status {response.status_code}")
-#         return []
-
-#     arvore = response.json().get('tree', [])
-    
-#     # Filtra apenas os arquivos .tf e ignora pastas
-#     arquivos_tf = [
-#         item['path'] for item in arvore 
-#         if item['type'] == 'blob' and item['path'].endswith('.tf')
-#     ]
-    
-#     return arquivos_tf
 def buscar_arquivos_no_repositorio(token: str, repositorio: str, branch: str, extensoes_validas: tuple) -> list:
     url_tree = f"https://api.github.com/repos/{repositorio}/git/trees/{branch}?recursive=1"
     headers = {

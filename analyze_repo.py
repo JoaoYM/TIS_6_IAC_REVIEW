@@ -2,7 +2,6 @@ import json
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from config import GITHUB_TOKEN
-# from graphql_client import buscar_arquivos_no_repositorio, buscar_arquivos_tf_no_repositorio, baixar_conteudo_arquivo
 from graphql_client import buscar_arquivos_no_repositorio, baixar_conteudo_arquivo
 from iac_parser import IaCExtractor, ServerlessParser, TerraformParser, CdkParser
 
