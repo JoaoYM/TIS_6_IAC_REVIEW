@@ -1,17 +1,25 @@
+import sys
 import time
 import requests
 import base64
 import pandas as pd
-import google.generativeai as genai
-from config import GITHUB_TOKEN, GEMINI_API_KEY
+
+# ensure output is encoded as UTF-8 (helps when repo names contain … or emojis)
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    # older Python or non-TTY may not support reconfigure but that's fine
+    pass
+
+from config import GITHUB_TOKEN, LLM_PROVIDER
 from graphql_client import fetch_repositories
 from analyze_repo import analisar_repositorio
+from llm_client import configure, generate
 
-# --- CONFIGURAÇÃO DA IA (GEMINI) ---
-genai.configure(api_key=GEMINI_API_KEY)
-# Vamos usar o modelo flash porque ele é extremamente rápido e barato para ler textos
-modelo_ia = genai.GenerativeModel('gemini-2.5-flash') 
-# modelo_ia = genai.GenerativeModel('gemini-pro')
+# --- CONFIGURAÇÃO DA IA (flexível entre Gemini ou Copilot) ---
+configure()
+# note: the concrete model name is chosen at call time by llm_client.generate()
 
 def baixar_readme(repositorio: str) -> str:
     """Baixa o conteúdo do README.md do repositório via API do GitHub."""
@@ -28,7 +36,10 @@ def baixar_readme(repositorio: str) -> str:
 def ia_juiza_classificar_repo(repositorio: str, descricao: str, readme_texto: str) -> str:
     """Usa o LLM para decidir se o repositório é uma Aplicação Final ou uma Ferramenta/Módulo."""
     # Se o README for gigante, pegamos apenas os primeiros 3000 caracteres (suficiente para entender o repo)
-    texto_contexto = readme_texto[:3000] if readme_texto else descricao
+    texto_contexto = readme_texto[:20000] if readme_texto else descricao
+
+    print(f"    [IA] Classificando o repositório '{repositorio}' com base no README/descrição...")
+    print(f"    [IA] Contexto para a IA (primeiros 20000 chars do README ou descrição):\n    ---\n    {texto_contexto}...\n    ---") # print dos primeiros 500 chars para debug
     
     prompt = f"""
     Você é um pesquisador acadêmico rigoroso avaliando repositórios do GitHub.
@@ -48,12 +59,13 @@ def ia_juiza_classificar_repo(repositorio: str, descricao: str, readme_texto: st
     """
 
     try:
-        resposta = modelo_ia.generate_content(prompt)
-        veredito = resposta.text.strip().upper()
+        resposta_texto = generate(prompt)
+        print(f"    [IA] Resposta bruta da IA: {resposta_texto}")
+        veredito = resposta_texto.strip().upper()
         return "APP" if "APP" in veredito else "FERRAMENTA"
     except Exception as e:
-        print(f"      [IA] Erro FATAL da API: {e}")
-        raise Exception("A API do Gemini falhou. Verifique o modelo ou sua conexão.")
+        print(f"      [IA] Erro FATAL da API ({LLM_PROVIDER}): {e}")
+        raise Exception(f"A API do provedor {LLM_PROVIDER} falhou. Verifique o modelo ou sua conexão.")
 
 def achatar_recursos(recursos_dict: dict) -> dict:
     if not recursos_dict:
@@ -86,7 +98,7 @@ def main():
         # "linter", "ruleset", "adapter", "compiler", "eslint" # (filtros mais agressivos, podem ser reavaliados depois de rodar o dataset oficial)
     ]
     
-    meta_por_framework = 5 # Meta (ajuste para 30 quando for rodar o dataset oficial)
+    meta_por_framework = 1 # Meta (ajuste para 30 quando for rodar o dataset oficial)
     dataset_final = []
 
     for framework, query in queries_por_framework.items():
