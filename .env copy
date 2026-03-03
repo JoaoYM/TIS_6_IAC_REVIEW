@@ -1,0 +1,3 @@
+# Arquivo .env_copy (variáveis de ambiente)
+GITHUB_TOKEN="GITHUB_TOKEN"
+GEMINI_API_KEY="GEMINI_API_KEY"
