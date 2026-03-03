@@ -3,3 +3,5 @@ python-dotenv  # Para carregar o Token do GitHub do arquivo .env com segurança
 python-hcl2    # O "pulo do gato": converte arquivos .tf (Terraform) para dicionários Python
 pandas        # Para manipular os dados extraídos e exportar para CSV depois
 requests
+pyyaml
+google-generativeai
