@@ -11,6 +11,9 @@ from config import (
 # defer import of Google Gemini SDK until it's actually needed
 genai = None
 
+# cached GenerativeModel so it is not rebuilt on every generate() call
+_gemini_model = None
+
 
 def configure():
     """Initialize the chosen LLM provider. Should be called once at program startup."""
@@ -44,13 +47,14 @@ def generate(prompt: str, max_tokens: int = 1000) -> str:
     """
     if LLM_PROVIDER == "gemini":
         # ensure SDK imported
-        global genai
+        global genai, _gemini_model
         if genai is None:
             import google.generativeai as genai
-        # create model lazily to allow switching via environment
-        model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-        model = genai.GenerativeModel(model_name)
-        response = model.generate_content(prompt)
+        # create model lazily and cache it for the lifetime of the process
+        if _gemini_model is None:
+            model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+            _gemini_model = genai.GenerativeModel(model_name)
+        response = _gemini_model.generate_content(prompt)
         return response.text
 
     elif LLM_PROVIDER == "copilot":

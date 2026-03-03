@@ -112,46 +112,45 @@ class ServerlessParser(IaCParserStrategy):
 
 class CdkParser(IaCParserStrategy):
     """Parser heurístico baseado em expressões regulares para código imperativo (CDK)."""
-    
+
+    # Pre-compiled at class level — zero overhead per parse() call
+    _RE_EC2    = re.compile(r'ec2\.Instance\b',        re.IGNORECASE)
+    _RE_RDS    = re.compile(r'rds\.DatabaseInstance\b', re.IGNORECASE)
+    _RE_LAMBDA = re.compile(r'lambda\.Function\b',     re.IGNORECASE)
+    _RE_DYNAMO = re.compile(r'dynamodb\.Table\b',       re.IGNORECASE)
+    _RE_S3     = re.compile(r's3\.Bucket\b',            re.IGNORECASE)
+
     def parse(self, conteudo_arquivo: str) -> Dict[str, Any]:
         resultado_padronizado = {
             "always_on": {},
             "serverless": {},
             "storage": {}
         }
-        
+
         try:
-            # Padrões comuns de instanciação de classes no CDK (TypeScript e Python)
-            # Ex: new ec2.Instance(...) ou ec2.Instance(...)
-            
-            # --- Always-On ---
-            qtd_ec2 = len(re.findall(r'ec2\.Instance\b', conteudo_arquivo, re.IGNORECASE))
-            qtd_rds = len(re.findall(r'rds\.DatabaseInstance\b', conteudo_arquivo, re.IGNORECASE))
-            
+            qtd_ec2 = len(self._RE_EC2.findall(conteudo_arquivo))
+            qtd_rds = len(self._RE_RDS.findall(conteudo_arquivo))
+
             if qtd_ec2 > 0:
-                # Como não conseguimos ler o tipo da instância dinamicamente facilmente no código, usamos a baseline
                 resultado_padronizado["always_on"]["aws_instance (t3.micro)"] = qtd_ec2
             if qtd_rds > 0:
                 resultado_padronizado["always_on"]["aws_db_instance (db.t3.micro)"] = qtd_rds
-                
-            # --- Serverless ---
-            qtd_lambda = len(re.findall(r'lambda\.Function\b', conteudo_arquivo, re.IGNORECASE))
-            qtd_dynamo = len(re.findall(r'dynamodb\.Table\b', conteudo_arquivo, re.IGNORECASE))
-            
+
+            qtd_lambda = len(self._RE_LAMBDA.findall(conteudo_arquivo))
+            qtd_dynamo = len(self._RE_DYNAMO.findall(conteudo_arquivo))
+
             if qtd_lambda > 0:
                 resultado_padronizado["serverless"]["aws_lambda_function (1024MB)"] = qtd_lambda
             if qtd_dynamo > 0:
                 resultado_padronizado["serverless"]["aws_dynamodb_table"] = qtd_dynamo
 
-            # --- Storage ---
-            qtd_s3 = len(re.findall(r's3\.Bucket\b', conteudo_arquivo, re.IGNORECASE))
-            
+            qtd_s3 = len(self._RE_S3.findall(conteudo_arquivo))
             if qtd_s3 > 0:
                 resultado_padronizado["storage"]["aws_s3_bucket"] = qtd_s3
 
         except Exception:
             pass
-            
+
         return resultado_padronizado
 
 class IaCExtractor:
