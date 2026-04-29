@@ -65,6 +65,10 @@ def analisar_repositorio(repositorio: str, framework: str, branch_padrao: str = 
         # CDK usa código imperativo, focaremos nas linguagens principais
         extensoes = ('.ts', '.py')
         extrator = IaCExtractor(CdkParser())
+    elif framework == "CloudFormation":
+        # YAML ou JSON contendo recursos AWS::
+        extensoes = ('.yml', '.yaml', '.json')
+        extrator = IaCExtractor(ServerlessParser())  # reusa o parser Serverless para recursos CF
     else:
         return {}
 

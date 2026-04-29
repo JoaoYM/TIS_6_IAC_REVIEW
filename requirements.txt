@@ -4,4 +4,5 @@ python-hcl2
 pandas       
 requests
 pyyaml
-google-generativeai
+# google-generativeai is only required if you choose LLM_PROVIDER=gemini
+#google-generativeai
